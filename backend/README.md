@@ -10,10 +10,10 @@ python3 -m pip install -r backend/requirements.txt
 
 ## Menjalankan Server
 
-Dari root folder project (`GCS/`):
+Dari root folder repository:
 
 ```bash
-uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 Dokumentasi interaktif Swagger UI tersedia di: `http://localhost:8000/docs`.
