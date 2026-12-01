@@ -216,6 +216,25 @@ class JetsonClient:
                     pass
             self._stop.wait(MANUAL_TICK_INTERVAL)
 
+    @staticmethod
+    def _configure_socket(s: socket.socket) -> None:
+        """Enable TCP_NODELAY and OS-level TCP keepalive probes."""
+        s.settimeout(0.1)
+        try:
+            s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+        try:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+            if hasattr(socket, "TCP_KEEPIDLE"):
+                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 5)
+            if hasattr(socket, "TCP_KEEPINTVL"):
+                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 2)
+            if hasattr(socket, "TCP_KEEPCNT"):
+                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3)
+        except OSError:
+            pass
+
     def _network_loop(self) -> None:
         while not self._stop.is_set():
             self._reconnect_flag.clear()
@@ -223,8 +242,8 @@ class JetsonClient:
                 host = self.host
                 port = self.port
             try:
-                with socket.create_connection((host, port), timeout=2.0) as s:
-                    s.settimeout(0.1)
+                with socket.create_connection((host, port), timeout=3.0) as s:
+                    self._configure_socket(s)
                     with self._sock_lock:
                         self._active_sock = s
                     with self._state_lock:
@@ -233,6 +252,7 @@ class JetsonClient:
 
                     buf = b""
                     last_rx = time.monotonic()
+                    heartbeat_warned = False
                     while not self._stop.is_set() and not self._reconnect_flag.is_set():
                         try:
                             while True:
@@ -246,6 +266,7 @@ class JetsonClient:
                             if not packet:
                                 break
                             last_rx = time.monotonic()
+                            heartbeat_warned = False
                             buf += packet
                             if len(buf) > 100000:
                                 raise ConnectionError("RX packet too large")
@@ -258,8 +279,19 @@ class JetsonClient:
                         except socket.timeout:
                             pass
 
-                        if time.monotonic() - last_rx > HEARTBEAT_TIMEOUT:
-                            raise ConnectionError("Telemetry heartbeat timeout")
+                        if (
+                            not heartbeat_warned
+                            and HEARTBEAT_TIMEOUT > 0
+                            and time.monotonic() - last_rx > HEARTBEAT_TIMEOUT
+                        ):
+                            heartbeat_warned = True
+                            self._on_event(
+                                {
+                                    "type": "ack",
+                                    "ok": False,
+                                    "message": "Connection: Telemetry heartbeat timeout (menunggu data Jetson, TCP tetap terhubung)",
+                                }
+                            )
             except (OSError, ConnectionError, ValueError) as exc:
                 self._on_event(
                     {"type": "ack", "ok": False, "message": f"Connection: {exc}"}

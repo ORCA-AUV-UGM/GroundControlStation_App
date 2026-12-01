@@ -237,7 +237,7 @@ class CameraManager:
                     url,
                     headers={"User-Agent": "ORCA-V4-GCS/1.0", "Cache-Control": "no-cache"},
                 )
-                response = urllib.request.urlopen(request, timeout=4)
+                response = urllib.request.urlopen(request, timeout=10)
                 with self._lock:
                     self._response = response
                     self._error = ""
