@@ -1,2 +1,22 @@
+[project]
+name = "orca-gcs-backend"
+version = "1.0.0"
+description = "FastAPI backend for ORCA V4 Ground Control Station"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "fastapi[standard]>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.9.0",
+    "opencv-python-headless>=4.10.0",
+    "numpy>=1.26.0",
+]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
 [tool.fastapi]
 entrypoint = "app.main:app"
